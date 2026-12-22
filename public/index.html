@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="Ticket QR Code Generator Worker database schema ERD, API contracts, and architectural specification workbench."
+    />
+    <title>Ticket QR Code Generator Worker | Architecture &amp; ERD</title>
+    <link rel="stylesheet" href="styles.css" />
+    <script src="app.js" defer></script>
+  </head>
+  <body>
+    <a href="#main-content" class="skip-link">Skip to main content</a>
+
+    <header class="site-header">
+      <div class="container header-inner">
+        <div>
+          <p class="header-kicker">Capstone 1 &middot; Architectural Planning (ENG-139055)</p>
+          <h1>Ticket QR Code Generator Worker</h1>
+        </div>
+        <div class="connectivity-controls">
+          <label class="toggle-label" for="simulate-slow-3g">
+            <input type="checkbox" id="simulate-slow-3g" />
+            <span>Simulate Slow 3G</span>
+          </label>
+          <label class="toggle-label" for="simulate-offline">
+            <input type="checkbox" id="simulate-offline" />
+            <span>Simulate Offline</span>
+          </label>
+        </div>
+      </div>
+    </header>
+
+    <main id="main-content" class="container main-layout">
+      <div id="loading-indicator" class="status-banner" role="status" aria-live="polite" hidden>
+        <span class="spinner" aria-hidden="true"></span>
+        <span>Syncing database schema &amp; API contracts...</span>
+      </div>
+
+      <div id="connection-notice" class="notice-banner" aria-live="polite" hidden>
+        <span id="connection-notice-text">
+          Spotty or offline connection detected. Architecture specs remain available locally.
+        </span>
+        <button type="button" id="retry-sync-btn" class="btn btn-secondary">
+          Retry Sync
+        </button>
+      </div>
+
+      <section class="summary-strip" aria-label="Architecture summary">
+        <div class="metric-card">
+          <span class="metric-label">Total Specifications</span>
+          <strong id="metric-total" class="metric-value">0</strong>
+        </div>
+        <div class="metric-card">
+          <span class="metric-label">Database Tables</span>
+          <strong id="metric-tables" class="metric-value">0</strong>
+        </div>
+        <div class="metric-card">
+          <span class="metric-label">API Contracts</span>
+          <strong id="metric-apis" class="metric-value">0</strong>
+        </div>
+        <div class="metric-card">
+          <span class="metric-label">Worker Guarantees</span>
+          <strong id="metric-rules" class="metric-value">0</strong>
+        </div>
+      </section>
+
+      <section class="panel" aria-labelledby="erd-heading">
+        <div class="panel-header-row">
+          <div>
+            <h2 id="erd-heading">Entity-Relationship Diagram (ERD)</h2>
+            <p class="panel-subtitle">
+              Relational PostgreSQL blueprint replacing manual spreadsheets for ticket QR generation.
+            </p>
+          </div>
+          <span class="badge">5 Core Entities</span>
+        </div>
+
+        <div class="erd-grid" role="region" aria-label="Database entities and relationships">
+          <article class="erd-node">
+            <p class="erd-tag">1 : N -&gt; tickets</p>
+            <h3>staff_operators</h3>
+            <p><code>id (UUID PK)</code>, <code>employee_code (UK)</code>, <code>full_name</code>, <code>role</code>, <code>is_active</code></p>
+          </article>
+          <article class="erd-node">
+            <p class="erd-tag">1 : N -&gt; qr_worker_jobs</p>
+            <h3>tickets</h3>
+            <p><code>id (UUID PK)</code>, <code>ticket_code (UK)</code>, <code>event_code</code>, <code>qr_status</code>, <code>qr_payload_hash</code>, <code>issued_by (FK)</code></p>
+          </article>
+          <article class="erd-node">
+            <p class="erd-tag">1 : 0..1 -&gt; dead_letter</p>
+            <h3>qr_worker_jobs</h3>
+            <p><code>id (UUID PK)</code>, <code>ticket_id (FK)</code>, <code>idempotency_key (UK)</code>, <code>job_status</code>, <code>attempt_count</code></p>
+          </article>
+          <article class="erd-node">
+            <p class="erd-tag">N : 1 &lt;- tickets</p>
+            <h3>qr_scan_events</h3>
+            <p><code>id (UUID PK)</code>, <code>ticket_id (FK)</code>, <code>gate_code</code>, <code>scanned_by (FK)</code>, <code>outcome</code></p>
+          </article>
+          <article class="erd-node">
+            <p class="erd-tag">Escalation Queue</p>
+            <h3>qr_dead_letter_queue</h3>
+            <p><code>id (UUID PK)</code>, <code>job_id (FK)</code>, <code>failure_reason</code>, <code>payload_snapshot (JSONB)</code>, <code>resolved</code></p>
+          </article>
+        </div>
+      </section>
+
+      <div class="workspace-grid">
+        <section class="panel" aria-labelledby="add-spec-heading">
+          <h2 id="add-spec-heading">Draft Schema or API Spec</h2>
+          <p class="panel-subtitle">
+            Add new table definitions or API contracts to the architectural plan.
+          </p>
+
+          <div id="form-error-summary" class="error-summary" role="alert" hidden></div>
+
+          <form id="spec-form" novalidate>
+            <div class="field-group">
+              <label for="spec-type">Artifact Type</label>
+              <select
+                id="spec-type"
+                name="resourceType"
+                required
+                aria-describedby="error-spec-type"
+              >
+                <option value="">Select type</option>
+                <option value="Database Table">Database Table</option>
+                <option value="API Contract">API Contract</option>
+                <option value="Worker Rule">Worker Rule</option>
+              </select>
+              <p id="error-spec-type" class="field-error" hidden></p>
+            </div>
+
+            <div class="field-group">
+              <label for="spec-name">Table Name or Endpoint Path</label>
+              <input
+                id="spec-name"
+                name="name"
+                type="text"
+                required
+                maxlength="80"
+                placeholder="e.g. /api/v1/qr-jobs/batch"
+                aria-describedby="error-spec-name"
+              />
+              <p id="error-spec-name" class="field-error" hidden></p>
+            </div>
+
+            <div class="field-group">
+              <label for="spec-key">HTTP Method or Primary Key</label>
+              <input
+                id="spec-key"
+                name="methodOrKey"
+                type="text"
+                required
+                maxlength="40"
+                placeholder="e.g. POST or id (UUID PK)"
+                aria-describedby="error-spec-key"
+              />
+              <p id="error-spec-key" class="field-error" hidden></p>
+            </div>
+
+            <div class="field-group">
+              <label for="spec-summary">Contract Summary</label>
+              <input
+                id="spec-summary"
+                name="summary"
+                type="text"
+                required
+                maxlength="140"
+                placeholder="e.g. Enqueues batch QR generation jobs"
+                aria-describedby="error-spec-summary"
+              />
+              <p id="error-spec-summary" class="field-error" hidden></p>
+            </div>
+
+            <div class="field-group">
+              <label for="spec-schema">Columns or Payload Schema</label>
+              <textarea
+                id="spec-schema"
+                name="payloadSchema"
+                rows="3"
+                required
+                maxlength="240"
+                placeholder="e.g. { ticketIds: uuid[], idempotencyKey: string }"
+                aria-describedby="error-spec-schema"
+              ></textarea>
+              <p id="error-spec-schema" class="field-error" hidden></p>
+            </div>
+
+            <button type="submit" id="submit-spec-btn" class="btn btn-primary">
+              Add Specification
+            </button>
+          </form>
+        </section>
+
+        <section class="panel" aria-labelledby="catalog-heading">
+          <div class="panel-header-row">
+            <div>
+              <h2 id="catalog-heading">Schema &amp; API Contract Registry</h2>
+              <p class="panel-subtitle">Search tables, endpoints, and worker retry contracts.</p>
+            </div>
+            <button type="button" id="reset-specs-btn" class="btn btn-secondary">
+              Reset Blueprint
+            </button>
+          </div>
+
+          <div class="filter-bar" role="search" aria-label="Filter architectural specs">
+            <div class="field-group">
+              <label for="search-specs">Search Specs</label>
+              <input
+                id="search-specs"
+                type="search"
+                placeholder="Search table, route, method, or field..."
+                aria-label="Search database tables and API contracts"
+              />
+            </div>
+
+            <div class="field-group">
+              <label for="filter-type">Artifact Type</label>
+              <select id="filter-type" aria-label="Filter by artifact type">
+                <option value="All">All Types</option>
+                <option value="Database Table">Database Table</option>
+                <option value="API Contract">API Contract</option>
+                <option value="Worker Rule">Worker Rule</option>
+              </select>
+            </div>
+          </div>
+
+          <div id="empty-state" class="empty-state" hidden>
+            <h3>No data found</h3>
+            <p>No schema definitions or API contracts match your current search.</p>
+            <button type="button" id="clear-filters-btn" class="btn btn-secondary">
+              Clear Filters
+            </button>
+          </div>
+
+          <ul id="spec-list" class="spec-list" aria-live="polite"></ul>
+        </section>
+      </div>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container">
+        <p>Ticket QR Code Generator Worker &middot; Capstone 1 Blueprint (ENG-139055)</p>
+      </div>
+    </footer>
+  </body>
+</html>
